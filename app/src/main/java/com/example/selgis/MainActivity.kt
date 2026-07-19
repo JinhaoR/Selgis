@@ -3,6 +3,7 @@ package com.example.selgis
 import android.os.Bundle
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.webkit.WebResourceRequest
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -36,9 +37,26 @@ fun WebViewScreen(url: String, modifier: Modifier = Modifier) {
         modifier = modifier.fillMaxSize(),
         factory = { context ->
             WebView(context).apply {
-                webViewClient = WebViewClient()
+                webViewClient = object : WebViewClient() {
+                    override fun shouldOverrideUrlLoading(
+                        view: WebView,
+                        request: WebResourceRequest
+                    ): Boolean {
+                        val host = request.url.host ?: return true // block if no host
+                        return if (isAllowed(host)) {
+                            false  // allowed → let WebView load it
+                        } else {
+                            true   // blocked → stop navigation
+                        }
+                    }
+                }
                 loadUrl(url)
             }
         }
     )
+}
+
+fun isAllowed(host: String): Boolean {
+    val whitelist = listOf("example.com", "example.org")
+    return whitelist.any { host == it || host.endsWith(".$it") }
 }
