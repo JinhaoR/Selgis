@@ -35,7 +35,7 @@ class MainActivity : ComponentActivity() {
             SelgisTheme {
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
                     WebViewScreen(
-                        url = "https://example.com",
+                        url = "https://youtube.com",
                         modifier = Modifier.padding(innerPadding)
                     )
                 }
@@ -50,6 +50,7 @@ fun WebViewScreen(url: String, modifier: Modifier = Modifier) {
         modifier = modifier.fillMaxSize(),
         factory = { context ->
             WebView(context).apply {
+                settings.javaScriptEnabled = true
                 settings.javaScriptCanOpenWindowsAutomatically = false
                 settings.setSupportMultipleWindows(false)
 
