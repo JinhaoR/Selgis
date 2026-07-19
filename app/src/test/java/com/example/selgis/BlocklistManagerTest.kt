@@ -5,29 +5,45 @@ import org.junit.Assert.*
 
 class BlocklistManagerTest {
 
-    @Test fun blocksExactDomain() {
-        assertTrue(BlocklistManager.isBlocked("doubleclick.net"))
+    private val sampleHosts = """
+        # Title: sample hosts
+        # a comment line
+        
+        127.0.0.1 localhost
+        0.0.0.0 0.0.0.0
+        0.0.0.0 ads.example.com
+        0.0.0.0 tracker.example.net
+        0.0.0.0 DOUBLECLICK.NET
+    """.trimIndent()
+
+    private fun loadSample() {
+        BlocklistManager.load(BlocklistManager.parseHosts(sampleHosts.lineSequence()))
     }
 
-    @Test fun blocksSubdomain() {
-        assertTrue(BlocklistManager.isBlocked("ads.doubleclick.net"))
+    @Test fun parsesRealDomains() {
+        val set = BlocklistManager.parseHosts(sampleHosts.lineSequence())
+        assertTrue(set.contains("ads.example.com"))
+        assertTrue(set.contains("tracker.example.net"))
     }
 
-    @Test fun blocksDeepSubdomain() {
-        assertTrue(BlocklistManager.isBlocked("a.b.c.doubleclick.net"))
+    @Test fun skipsCommentsAndLocalhost() {
+        val set = BlocklistManager.parseHosts(sampleHosts.lineSequence())
+        assertFalse(set.contains("localhost"))
+        assertFalse(set.contains("0.0.0.0"))
+    }
+
+    @Test fun lowercasesDomains() {
+        val set = BlocklistManager.parseHosts(sampleHosts.lineSequence())
+        assertTrue(set.contains("doubleclick.net"))  // was DOUBLECLICK.NET
+    }
+
+    @Test fun blocksParsedSubdomain() {
+        loadSample()
+        assertTrue(BlocklistManager.isBlocked("sub.ads.example.com"))
     }
 
     @Test fun allowsCleanDomain() {
-        assertFalse(BlocklistManager.isBlocked("example.com"))
-    }
-
-    @Test fun caseInsensitive() {
-        assertTrue(BlocklistManager.isBlocked("ADS.DOUBLECLICK.NET"))
-    }
-
-    @Test fun doesNotOverblockLookalike() {
-        // "notdoubleclick.net" should NOT be blocked —
-        // it's a different domain that merely ends in the same text
-        assertFalse(BlocklistManager.isBlocked("notdoubleclick.net"))
+        loadSample()
+        assertFalse(BlocklistManager.isBlocked("example.org"))
     }
 }

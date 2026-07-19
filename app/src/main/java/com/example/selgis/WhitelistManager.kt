@@ -1,7 +1,7 @@
 package com.example.selgis
 
 object WhitelistManager {
-    private val whitelist = listOf("example.com")
+    private val whitelist = listOf("example.com", "iana.org")
 
     fun isAllowed(host: String): Boolean {
         val h = host.lowercase()
