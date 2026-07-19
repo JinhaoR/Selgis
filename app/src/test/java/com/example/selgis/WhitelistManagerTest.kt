@@ -15,4 +15,10 @@ class WhitelistManagerTest {
     @Test fun blocksUnrelated() {
         assertFalse(WhitelistManager.isAllowed("google.com"))
     }
+    @Test fun blocksEmptyHost() {
+        assertFalse(WhitelistManager.isAllowed(""))
+    }
+    @Test fun caseSensitivity() {
+        assertTrue(WhitelistManager.isAllowed("EXAMPLE.COM"))
+    }
 }
