@@ -43,7 +43,7 @@ fun WebViewScreen(url: String, modifier: Modifier = Modifier) {
                         request: WebResourceRequest
                     ): Boolean {
                         val host = request.url.host ?: return true // block if no host
-                        return if (isAllowed(host)) {
+                        return if (WhitelistManager.isAllowed(host)) {
                             false  // allowed → let WebView load it
                         } else {
                             true   // blocked → stop navigation
@@ -54,9 +54,4 @@ fun WebViewScreen(url: String, modifier: Modifier = Modifier) {
             }
         }
     )
-}
-
-fun isAllowed(host: String): Boolean {
-    val whitelist = listOf("example.com", "example.org")
-    return whitelist.any { host == it || host.endsWith(".$it") }
 }
