@@ -1,32 +1,33 @@
 package com.example.selgis
 
+import android.app.Activity
+import android.graphics.Bitmap
 import android.os.Bundle
-import android.webkit.WebView
-import android.webkit.WebViewClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import com.example.selgis.ui.theme.SelgisTheme
 import java.io.ByteArrayInputStream
-import android.app.Activity
-import androidx.compose.ui.platform.LocalContext
-import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -45,10 +46,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             SelgisTheme {
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    WebViewScreen(
-                        url = "https://youtube.com",
-                        modifier = Modifier.padding(innerPadding)
-                    )
+                    WebViewScreen(modifier = Modifier.padding(innerPadding))
                 }
             }
         }
@@ -56,7 +54,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun WebViewScreen(url: String, modifier: Modifier = Modifier) {
+fun WebViewScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val activity = context as? Activity
 
@@ -81,24 +79,40 @@ fun WebViewScreen(url: String, modifier: Modifier = Modifier) {
         AndroidView(
             modifier = Modifier.fillMaxSize(),
             factory = { ctx ->
+                val site = WhitelistManager(BuildConfig.ALLOWED_HOSTS)
+                // App-initiated loadUrl calls bypass shouldOverrideUrlLoading.
+                check(site.isAllowed(BuildConfig.SITE_URL))
                 WebView(ctx).apply {
                     settings.javaScriptEnabled = true
+                    settings.allowFileAccess = false
+                    settings.allowContentAccess = false
                     settings.javaScriptCanOpenWindowsAutomatically = false
-                    settings.setSupportMultipleWindows(false)
+                    // Without an onCreateWindow handler, WebView rejects popup requests.
+                    settings.setSupportMultipleWindows(true)
 
                     webViewClient = object : WebViewClient() {
                         override fun shouldOverrideUrlLoading(
                             view: WebView,
                             request: WebResourceRequest
-                        ): Boolean {
-                            val host = request.url.host ?: return true
-                            return if (WhitelistManager.isAllowed(host)) false else true
+                        ): Boolean = !site.isAllowed(request.url.toString())
+
+                        override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
+                            // Request interception only sees the first URL in a redirect chain.
+                            if (!site.isAllowed(url)) view.stopLoading()
                         }
 
                         override fun shouldInterceptRequest(
                             view: WebView,
                             request: WebResourceRequest
                         ): WebResourceResponse? {
+                            // POST skips shouldOverrideUrlLoading. Keep the current page on
+                            // a denied navigation, but allow off-site images and video.
+                            if (request.isForMainFrame && !site.isAllowed(request.url.toString())) {
+                                return WebResourceResponse(
+                                    "text/plain", "utf-8", 204, "No Content",
+                                    emptyMap(), ByteArrayInputStream(ByteArray(0))
+                                )
+                            }
                             val host = request.url.host ?: return null
                             return if (BlocklistManager.isBlocked(host)) {
                                 WebResourceResponse(
@@ -116,7 +130,7 @@ fun WebViewScreen(url: String, modifier: Modifier = Modifier) {
                     }
 
                     webViewRef = this
-                    loadUrl(url)
+                    loadUrl(BuildConfig.SITE_URL)
                 }
             }
         )
